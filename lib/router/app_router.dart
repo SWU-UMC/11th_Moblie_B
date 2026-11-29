@@ -1,3 +1,11 @@
+import '../core/session/auth_session_bridge.dart';
+import '../data/services/favorite_api_service.dart';
+import '../view_models/favorite_detail_view_model.dart';
+import '../view_models/favorites_view_model.dart';
+import '../view_models/paged_movies_view_model.dart';
+import '../screens/favorites_screen.dart';
+import '../screens/movie_search_screen.dart';
+import '../screens/paged_movie_list_screen.dart';
 import '../data/services/sign_up_service.dart';
 import '../view_models/sign_up_view_model.dart';
 import '../screens/my_ratings_screen.dart';
@@ -20,7 +28,6 @@ import 'package:provider/provider.dart';
 
 import '../data/services/tmdb_movie_service.dart';
 import '../view_models/movie_home_view_model.dart';
-import '../view_models/movie_list_view_model.dart';
 
 class AppRouter {
   AppRouter._();
@@ -73,17 +80,44 @@ class AppRouter {
           GoRoute(
             path: '/movies',
             builder: (context, state) =>
-                ChangeNotifierProvider<MovieListViewModel>(
-                  create: (context) =>
-                      MovieListViewModel(context.read<TmdbMovieService>())
-                        ..loadInitial(),
-                  child: const MovieListScreen(),
+                ChangeNotifierProvider<PagedMoviesViewModel>(
+                  create: (context) => PagedMoviesViewModel(
+                    tmdbApi: context.read<TmdbMovieService>(),
+                  )..loadInitial(),
+                  child: const PagedMovieListScreen(),
                 ),
           ),
           GoRoute(
             path: '/my',
             builder: (context, state) => const MyPageScreen(),
             routes: [
+              GoRoute(
+                path: 'favorites',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) {
+                  final auth = context.watch<AuthViewModel>();
+                  final guard = context.read<AuthSessionBridge>().guard;
+                  final email = auth.member?.email;
+                  if (email == null)
+                    return const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    );
+                  return ChangeNotifierProvider(
+                    key: ValueKey('$email:${guard.generation}'),
+                    create: (context) => FavoritesViewModel(
+                      favoriteApi: context.read<FavoriteApiService>(),
+                      tmdbApi: context.read<TmdbMovieService>(),
+                      sessionGuard: guard,
+                      accountId: email,
+                    ),
+                    child: FavoritesScreen(
+                      onOpenMovie: (movie) async {
+                        await context.push('/movies/${movie.id}', extra: movie);
+                      },
+                    ),
+                  );
+                },
+              ),
               GoRoute(
                 path: 'ratings',
                 parentNavigatorKey: rootNavigatorKey,
@@ -118,6 +152,18 @@ class AppRouter {
           ),
         ],
       ),
+      GoRoute(
+        path: '/movies/search',
+        builder: (context, state) => ChangeNotifierProvider(
+          create: (_) =>
+              PagedMoviesViewModel(tmdbApi: context.read<TmdbMovieService>()),
+          child: MovieSearchScreen(
+            onOpenMovie: (movie) async {
+              await context.push('/movies/${movie.id}', extra: movie);
+            },
+          ),
+        ),
+      ),
       // ShellRoute 바깥에 두어 상세에서는 하단 탭을 표시하지 않습니다.
       GoRoute(
         path: '/movies/:movieId',
@@ -125,12 +171,28 @@ class AppRouter {
           final id = int.tryParse(state.pathParameters['movieId'] ?? '');
           final extra = state.extra;
           if (id == null || id < 1) return const MovieNotFoundScreen();
-          return MovieDetailLoader(
-            key: ValueKey(id),
-            movieId: id,
-            initialMovie: extra is TmdbMovieDto && extra.id == id
-                ? extra
-                : null,
+          final auth = context.watch<AuthViewModel>();
+          final guard = context.read<AuthSessionBridge>().guard;
+          final email = auth.member?.email;
+          if (email == null)
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          return ChangeNotifierProvider(
+            key: ValueKey('$id:$email:${guard.generation}'),
+            create: (_) => FavoriteDetailViewModel(
+              movieId: id,
+              favoriteApi: context.read<FavoriteApiService>(),
+              sessionGuard: guard,
+              accountId: email,
+            )..load(),
+            child: MovieDetailLoader(
+              key: ValueKey(id),
+              movieId: id,
+              initialMovie: extra is TmdbMovieDto && extra.id == id
+                  ? extra
+                  : null,
+            ),
           );
         },
       ),

@@ -23,14 +23,14 @@ class RatingApiService {
   final Dio _authDio;
   // 공개 회원별 조회입니다. 로그인 회원의 ID를 JWT에서 추정하지 않습니다.
   Future<List<RatingDto>> fetchMyRatings(int memberId) async {
-    final response = await _publicDio.get('/v7/members/$memberId/ratings');
+    final response = await _publicDio.get('/v8/members/$memberId/ratings');
     return (response.data as List)
         .map((v) => RatingDto.fromJson(v as Map<String, dynamic>))
         .toList();
   }
 
   Future<RatingDto> createRating(CreateRatingRequest request) async {
-    final response = await _authDio.post('/v7/ratings', data: request.toJson());
+    final response = await _authDio.post('/v8/ratings', data: request.toJson());
     if (response.statusCode != 201) throw StateError('예상하지 못한 등록 응답입니다.');
     return parseRatingResult(response.data);
   }
@@ -41,7 +41,7 @@ class RatingApiService {
     String? comment,
   }) async {
     final response = await _authDio.patch(
-      '/v7/ratings/$ratingId',
+      '/v8/ratings/$ratingId',
       data: {
         'score': validateServerScore(score.toDouble()),
         'comment': comment,
@@ -52,7 +52,7 @@ class RatingApiService {
   }
 
   Future<void> deleteRating(int ratingId) async {
-    final response = await _authDio.delete('/v7/ratings/$ratingId');
+    final response = await _authDio.delete('/v8/ratings/$ratingId');
     if (response.statusCode != 200 || response.data is! Map<String, dynamic>) {
       throw StateError('예상하지 못한 삭제 응답입니다.');
     }

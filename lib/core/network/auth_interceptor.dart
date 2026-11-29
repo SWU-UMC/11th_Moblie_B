@@ -11,9 +11,11 @@ class AuthInterceptor extends Interceptor {
     return uri.scheme == 'https' &&
         uri.host == 'workbook.devnoco.com' &&
         uri.port == 443 &&
-        (uri.path == '/v7/members/me' ||
-            uri.path == '/v7/ratings' ||
-            RegExp(r'^/v7/ratings/[0-9]+$').hasMatch(uri.path));
+        (uri.path == '/v8/members/me' ||
+            uri.path == '/v8/ratings' ||
+            uri.path == '/v8/favorites' ||
+            RegExp(r'^/v8/favorites/[0-9]+$').hasMatch(uri.path) ||
+            RegExp(r'^/v8/ratings/[0-9]+$').hasMatch(uri.path));
   }
 
   @override
@@ -31,6 +33,7 @@ class AuthInterceptor extends Interceptor {
     // A protected redirect must never forward the JWT to another host.
     options.followRedirects = false;
     final version = _sessionVersion();
+    options.extra['sessionVersion'] = version;
     try {
       final token = await _storage.readAccessToken();
       if (version != _sessionVersion()) {

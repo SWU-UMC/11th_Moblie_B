@@ -1,3 +1,4 @@
+import 'widgets/favorite_button.dart';
 import 'view_models/auth_view_model.dart';
 import 'view_models/movie_detail_view_model.dart';
 import 'view_models/submit_status.dart';
@@ -435,7 +436,6 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  bool isFavorite = false;
   Future<void> openRatingDialog() async {
     final vm = context.read<MovieDetailViewModel>();
     final saved = await showDialog<bool>(
@@ -454,11 +454,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
     if (!mounted || saved != true) return;
     showNotice(context, '평점을 등록했습니다. 마이페이지의 "내가 등록한 평점"에서 확인할 수 있습니다.');
-  }
-
-  void toggleFavorite() {
-    setState(() => isFavorite = !isFavorite);
-    showNotice(context, isFavorite ? '즐겨찾기에 추가했습니다.' : '즐겨찾기에서 삭제했습니다.');
   }
 
   @override
@@ -502,7 +497,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(movie.title, style: theme.textTheme.headlineMedium),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        movie.title,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    const FavoriteButton(),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Text(
                   [
@@ -550,16 +555,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: toggleFavorite,
-                  icon: Icon(
-                    isFavorite ? Icons.bookmark : Icons.bookmark_outline,
-                  ),
-                  label: Text(isFavorite ? '즐겨찾기 해제' : '즐겨찾기'),
-                ),
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed:
@@ -656,6 +651,11 @@ class MyPageScreen extends StatelessWidget {
             title: const Text('내가 등록한 평점'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.push('/my/ratings'),
+          ),
+          ListTile(
+            title: const Text('내 즐겨찾기'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/my/favorites'),
           ),
           Text('선호하는 장르', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 12),

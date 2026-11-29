@@ -1,3 +1,6 @@
+import 'core/session/auth_session_bridge.dart';
+import 'data/services/favorite_api_service.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -44,6 +47,21 @@ class _MovieLogAppState extends State<MovieLogApp> {
       _storage,
       () => _authSession?.sessionVersion ?? 0,
     );
+    _authClient.interceptors.add(
+      InterceptorsWrapper(
+        onError: (error, handler) {
+          final data = error.response?.data;
+          final code = data is Map ? data['code'] : null;
+          final version = error.requestOptions.extra['sessionVersion'];
+          if (error.response?.statusCode == 401 &&
+              const ['AUTH401_2', 'AUTH401_3', 'AUTH401_4'].contains(code) &&
+              version is int) {
+            _authSession?.expireSession(expectedVersion: version);
+          }
+          handler.next(error);
+        },
+      ),
+    );
   }
 
   @override
@@ -72,6 +90,22 @@ class _MovieLogAppState extends State<MovieLogApp> {
           context.read<MemberApiService>(),
           _storage,
         ),
+      ),
+      Provider<FavoriteApiService>(
+        create: (_) => FavoriteApiService(_authClient),
+      ),
+      Provider<AuthSessionBridge>(
+        lazy: false,
+        create: (context) {
+          final auth = context.read<AuthViewModel>();
+          return AuthSessionBridge(
+            authSignals: auth,
+            sessionVersion: () => auth.sessionVersion,
+            verifiedEmail: () =>
+                auth.status == AuthStatus.signedIn ? auth.member?.email : null,
+          );
+        },
+        dispose: (_, bridge) => bridge.dispose(),
       ),
       ChangeNotifierProvider<MyRatingsViewModel>(
         lazy: false,
