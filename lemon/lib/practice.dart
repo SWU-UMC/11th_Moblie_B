@@ -1,3 +1,6 @@
+// 1주차 Dart 연습 파일입니다. 결과를 콘솔로 확인하므로 print를 허용합니다.
+// ignore_for_file: avoid_print
+
 import '../movie.dart';
 
 // 연습 4: nullable 닉네임을 안전한 기본값으로

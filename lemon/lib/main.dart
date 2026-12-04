@@ -10,6 +10,7 @@ import 'core/network/tmdb_client.dart';
 import 'core/session/auth_session_bridge.dart';
 import 'core/session/session_guard.dart';
 import 'core/storage/token_storage.dart';
+import 'data/services/app_info_service.dart';
 import 'data/services/auth_api_service.dart';
 import 'data/services/debug_movie_log_services.dart';
 import 'data/services/debug_tmdb_movie_service.dart';
@@ -108,6 +109,8 @@ class MovieLogApp extends StatelessWidget {
               favoriteApiService ??
               FavoriteApiService(context.read<_AuthClient>().dio),
         ),
+        // 앱 정보 화면의 버전을 읽습니다. (package_info_plus)
+        Provider<AppInfoService>(create: (_) => AppInfoService()),
         // Service를 주입받는 ViewModel입니다.
         ChangeNotifierProvider<AuthViewModel>(
           create: (context) => AuthViewModel(

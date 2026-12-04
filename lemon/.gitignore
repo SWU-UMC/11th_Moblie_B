@@ -49,3 +49,8 @@ app.*.map.json
 
 # TMDB 환경변수
 .env
+
+# 10주차: Android 서명 정보 (keystore·비밀번호는 Git에 올리지 않습니다)
+android/key.properties
+*.jks
+*.keystore
