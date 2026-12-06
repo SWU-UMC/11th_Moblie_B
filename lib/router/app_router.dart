@@ -1,3 +1,6 @@
+import '../screens/about_screen.dart';
+import '../view_models/about_view_model.dart';
+import '../data/services/app_info_service.dart';
 import '../core/session/auth_session_bridge.dart';
 import '../data/services/favorite_api_service.dart';
 import '../view_models/favorite_detail_view_model.dart';
@@ -44,7 +47,7 @@ class AppRouter {
       GoRoute(
         path: '/start',
         builder: (context, state) {
-          final auth = context.read<AuthViewModel>();
+          final auth = context.watch<AuthViewModel>();
           return SplashScreen(
             message: auth.message,
             onRetry: auth.status == AuthStatus.retryRequired
@@ -92,16 +95,25 @@ class AppRouter {
             builder: (context, state) => const MyPageScreen(),
             routes: [
               GoRoute(
+                path: 'about',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) => ChangeNotifierProvider(
+                  create: (_) => AboutViewModel(AppInfoService())..load(),
+                  child: const AboutScreen(),
+                ),
+              ),
+              GoRoute(
                 path: 'favorites',
                 parentNavigatorKey: rootNavigatorKey,
                 builder: (context, state) {
                   final auth = context.watch<AuthViewModel>();
                   final guard = context.read<AuthSessionBridge>().guard;
                   final email = auth.member?.email;
-                  if (email == null)
+                  if (email == null) {
                     return const Scaffold(
                       body: Center(child: CircularProgressIndicator()),
                     );
+                  }
                   return ChangeNotifierProvider(
                     key: ValueKey('$email:${guard.generation}'),
                     create: (context) => FavoritesViewModel(
@@ -127,7 +139,7 @@ class AppRouter {
                 path: 'profile/edit',
                 parentNavigatorKey: rootNavigatorKey,
                 builder: (context, state) {
-                  final auth = context.read<AuthViewModel>();
+                  final auth = context.watch<AuthViewModel>();
                   if (auth.member == null) {
                     return Scaffold(
                       appBar: AppBar(title: const Text('프로필 수정')),
@@ -174,10 +186,11 @@ class AppRouter {
           final auth = context.watch<AuthViewModel>();
           final guard = context.read<AuthSessionBridge>().guard;
           final email = auth.member?.email;
-          if (email == null)
+          if (email == null) {
             return const Scaffold(
               body: Center(child: CircularProgressIndicator()),
             );
+          }
           return ChangeNotifierProvider(
             key: ValueKey('$id:$email:${guard.generation}'),
             create: (_) => FavoriteDetailViewModel(
