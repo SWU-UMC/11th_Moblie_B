@@ -20,6 +20,10 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
   int? selectedGenreId;
   bool genresLoaded = false;
 
+  /// 사용자가 장르를 고를 때마다 1씩 늘어납니다.
+  /// 장르 목록을 불러오는 동안 사용자가 고른 장르를 저장값 복원이 덮어쓰지 않게 합니다.
+  int _selectionVersion = 0;
+
   /// 선택한 장르의 이름입니다. "전체"이거나 목록에 없으면 null입니다.
   String? get selectedGenreName {
     for (final genre in genres) {
@@ -31,19 +35,20 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
   /// 장르 목록을 불러오고 저장된 장르를 복원합니다. 실패해도 "전체"로 목록을 보여줍니다.
   Future<void> loadGenres() async {
     if (genresLoaded || isDisposed) return;
+    final versionAtStart = _selectionVersion;
     try {
       final loaded = await _service.fetchGenres();
       if (isDisposed) return;
       genres = loaded;
       genresLoaded = true;
-      await _restoreLastGenre();
+      await _restoreLastGenre(versionAtStart);
     } catch (error) {
       debugPrint('장르 목록 요청 실패: ${error.runtimeType}');
     }
     notifyIfAlive();
   }
 
-  Future<void> _restoreLastGenre() async {
+  Future<void> _restoreLastGenre(int versionAtStart) async {
     final int? saved;
     try {
       saved = await _genrePreferences.loadLastGenreId();
@@ -52,12 +57,15 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
       debugPrint('마지막 장르 불러오기 실패: $error');
       return;
     }
+    // 불러오는 사이 사용자가 장르("전체" 포함)를 골랐다면 그 선택을 유지합니다.
+    if (_selectionVersion != versionAtStart) return;
     // TMDB 장르 목록에 없는 값은 무시합니다.
     if (genres.any((genre) => genre.id == saved)) selectedGenreId = saved;
   }
 
   /// 장르를 바꾸고 저장합니다. null은 "전체"입니다. 저장 실패는 선택에 영향을 주지 않습니다.
   void selectGenre(int? genreId) {
+    _selectionVersion++;
     selectedGenreId = genreId;
     notifyIfAlive();
     _genrePreferences.saveLastGenreId(genreId).catchError((Object error) {

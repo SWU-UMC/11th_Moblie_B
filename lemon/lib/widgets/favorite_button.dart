@@ -90,3 +90,64 @@ class FavoriteButton extends StatelessWidget {
     );
   }
 }
+
+/// 내 정보(member)가 아직 준비되지 않아 즐겨찾기를 쓸 수 없는 상태입니다.
+///
+/// 영화 상세는 그대로 보여주고, 즐겨찾기 자리만 [FavoriteAccountPendingButton]으로 바꿉니다.
+class FavoriteAccountPending {
+  const FavoriteAccountPending({required this.failed, required this.onRetry});
+
+  /// 내 정보 조회가 실패했는지입니다. false면 아직 조회 중입니다.
+  final bool failed;
+
+  /// 내 정보를 다시 조회합니다.
+  final VoidCallback onRetry;
+}
+
+/// 계정 확인 전 즐겨찾기 자리입니다. 조회 중에는 인디케이터, 실패하면 재조회 버튼을 보여줍니다.
+class FavoriteAccountPendingButton extends StatelessWidget {
+  const FavoriteAccountPendingButton({super.key, required this.pending});
+
+  final FavoriteAccountPending pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: FavoriteButton._size.width,
+          height: FavoriteButton._size.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: colors.outlineVariant, width: 1.5),
+          ),
+          child: pending.failed
+              ? IconButton(
+                  tooltip: '내 정보 다시 조회',
+                  color: colors.primary,
+                  onPressed: pending.onRetry,
+                  icon: const Icon(Icons.refresh),
+                )
+              : Center(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.primary,
+                      semanticsLabel: '내 정보 확인 중',
+                    ),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '즐겨찾기',
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: colors.primary, fontWeight: FontWeight.bold),
+        ),
+      ],
+    );
+  }
+}

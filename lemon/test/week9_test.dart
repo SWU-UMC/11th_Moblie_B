@@ -20,8 +20,10 @@ import 'package:movielog/data/models/member_info.dart';
 import 'package:movielog/data/models/tmdb_genre_dto.dart';
 import 'package:movielog/data/models/tmdb_movie_page.dart';
 import 'package:movielog/data/services/favorite_api_service.dart';
+import 'package:movielog/services/genre_preferences.dart';
 import 'package:movielog/view_models/favorite_detail_view_model.dart';
 import 'package:movielog/view_models/load_phase.dart';
+import 'package:movielog/view_models/movie_list_view_model.dart';
 import 'package:movielog/view_models/paged_movies_view_model.dart';
 import 'package:movielog/widgets/movie_card.dart';
 import 'package:movielog/widgets/movie_row_card.dart';
@@ -100,6 +102,32 @@ class _PagedTmdbService extends FakeMovieLookupService {
     TmdbGenreDto(id: 18, name: '드라마'),
     TmdbGenreDto(id: 10749, name: '로맨스'),
   ];
+}
+
+/// 장르 목록 응답을 [gate]가 끝날 때까지 미루는 Service입니다.
+class _GatedGenreService extends _PagedTmdbService {
+  _GatedGenreService(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<List<TmdbGenreDto>> fetchGenres() async {
+    await gate.future;
+    return super.fetchGenres();
+  }
+}
+
+/// 항상 같은 장르를 돌려주고, 저장은 반영하지 않는 GenrePreferences입니다.
+class _FixedGenrePreferences extends GenrePreferences {
+  _FixedGenrePreferences(this.saved);
+
+  final int? saved;
+
+  @override
+  Future<int?> loadLastGenreId() async => saved;
+
+  @override
+  Future<void> saveLastGenreId(int? genreId) async {}
 }
 
 const _otherMember = (email: 'other@example.com', nickname: '다른계정');
@@ -418,10 +446,52 @@ void main() {
       await loading;
       expect(vm.isFavorite, isFalse);
       expect(vm.hasLoadedStatus, isFalse);
-      // 이전 세션의 늦은 401도 현재 세션을 정리하지 않습니다.
-      api.onCheck = (_) async => throw fakeInvalidToken('/v8/favorites/550');
-      await vm.load();
+    });
+
+    test('a late 401 started in the previous session is ignored', () async {
+      final vm = create();
+      final gate = Completer<FavoriteCheckDto>();
+      api.onCheck = (_) => gate.future;
+      // 세션 A에서 요청이 실제로 나간 뒤에 세션을 바꿉니다.
+      final loading = vm.load();
+      expect(api.log, ['GET 550']);
+      guard
+        ..invalidate()
+        ..startSession('other@example.com');
+      gate.completeError(fakeInvalidToken('/v8/favorites/550'));
+      await loading;
+      // 이전 세션의 늦은 401은 현재 세션을 정리하지 않습니다.
       expect(expireCalls, 0);
+      expect(vm.hasLoadedStatus, isFalse);
+    });
+  });
+
+  group('MovieListViewModel', () {
+    test('a genre picked while genres load is not overwritten', () async {
+      // 저장소에는 이전 장르(18)가 남아 있고, 새 선택의 저장은 아직 끝나지 않은 상황입니다.
+      final gate = Completer<void>();
+      final vm = MovieListViewModel(
+        _GatedGenreService(gate),
+        genrePreferences: _FixedGenrePreferences(18),
+      );
+      addTearDown(vm.dispose);
+
+      final loading = vm.loadGenres();
+      vm.selectGenre(null); // 불러오는 중에 "전체"를 고릅니다.
+      gate.complete();
+      await loading;
+      expect(vm.genresLoaded, isTrue);
+      expect(vm.selectedGenreId, isNull);
+    });
+
+    test('the saved genre is restored when nothing was picked', () async {
+      await GenrePreferences().saveLastGenreId(18);
+      final vm = MovieListViewModel(
+        _GatedGenreService(Completer()..complete()),
+      );
+      addTearDown(vm.dispose);
+      await vm.loadGenres();
+      expect(vm.selectedGenreId, 18);
     });
   });
 
@@ -494,14 +564,26 @@ void main() {
       expect(vm.nextPage, 2);
     });
 
-    test('total pages are capped at 500', () async {
-      final big = PagedMoviesViewModel(
-        tmdbApi: _PagedTmdbService(totalPages: 46000),
-      );
-      addTearDown(big.dispose);
-      await big.loadInitial();
-      expect(big.totalPages, PagedMoviesViewModel.maxTmdbPage);
-    });
+    test(
+      'total pages are capped at 500 and page 501 is never requested',
+      () async {
+        final bigService = _PagedTmdbService(totalPages: 46000);
+        final big = PagedMoviesViewModel(tmdbApi: bigService);
+        addTearDown(big.dispose);
+        await big.loadInitial();
+        expect(big.totalPages, 500);
+
+        // 500 page까지 모두 불러온 뒤에는 더 보기를 눌러도 요청하지 않습니다.
+        while (big.hasMore) {
+          await big.loadNextPage();
+        }
+        expect(bigService.calls.last.$1, 500);
+        final callsAtEnd = bigService.calls.length;
+        await big.loadNextPage();
+        expect(bigService.calls.length, callsAtEnd);
+        expect(bigService.calls.any((call) => call.$1 > 500), isFalse);
+      },
+    );
 
     test('empty search result is empty, not error', () async {
       service.emptyQueries.add('없는영화');
@@ -575,6 +657,42 @@ void main() {
       expect(find.byIcon(Icons.bookmark_border), findsNothing);
       expect(app.favoriteApi.log, isEmpty);
     });
+
+    testWidgets(
+      'member failure keeps movie details and blocks only favorites',
+      (tester) async {
+        // 로그인 직후에는 내 정보가 비어 있어 상세에서 GET me를 다시 부릅니다.
+        final app = TestApp(
+          token: null,
+          movieService: _PagedTmdbService(
+            movies: {550: fakeMovie(550, '파이트 클럽')},
+          ),
+        );
+        app.memberApi.onFetch = () async =>
+            throw fakeDioError('/v8/members/me');
+        await pumpApp(tester, app);
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), 'movie@example.com');
+        await tester.enterText(fields.at(1), 'Pass1234!');
+        await tester.tap(find.widgetWithText(MovieLogButton, '로그인'));
+        await tester.pumpAndSettle();
+
+        app.router.go('/movies/550');
+        await tester.pumpAndSettle();
+        // 영화 정보는 그대로 보이고, 즐겨찾기 자리에만 재조회 버튼이 있습니다.
+        expect(find.text('파이트 클럽'), findsOneWidget);
+        expect(find.byTooltip('내 정보 다시 조회'), findsOneWidget);
+        expect(bookmarkButton(), findsNothing);
+        expect(app.favoriteApi.log, isEmpty);
+
+        app.memberApi.onFetch = null;
+        await tester.tap(find.byTooltip('내 정보 다시 조회'));
+        await tester.pumpAndSettle();
+        expect(find.text('파이트 클럽'), findsOneWidget);
+        expect(bookmarkButton(), findsOneWidget);
+        expect(app.favoriteApi.log, ['GET 550']);
+      },
+    );
 
     testWidgets('a failed status check offers a refresh, not a toggle', (
       tester,
@@ -750,6 +868,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(app.location, '/my/favorites');
+      // 목록 요청이 실제로 나가 응답을 기다리는 중이어야 늦은 응답을 확인할 수 있습니다.
+      expect(app.favoriteApi.log, contains('LIST'));
 
       // 응답 전에 로그아웃합니다.
       app.router.go('/my');
@@ -881,9 +1001,15 @@ void main() {
       await tester.enterText(find.byType(TextField), '달빛');
       await tester.tap(find.widgetWithText(TextButton, '검색'));
       await tester.pumpAndSettle();
+      // 이전 응답을 풀기 전에 두 검색어가 모두 요청됐는지 확인합니다.
+      expect(
+        service.calls.map((call) => call.$3),
+        containsAllInOrder(['별빛', '달빛']),
+      );
       slow.complete();
       await tester.pumpAndSettle();
-      expect(find.textContaining('달빛'), findsWidgets);
+      // 검색창 글자가 아니라 새 검색어의 결과 행이 있어야 합니다.
+      expect(find.widgetWithText(MovieRowCard, '달빛 1p-0'), findsOneWidget);
       expect(find.textContaining('별빛 1p'), findsNothing);
 
       await tester.enterText(find.byType(TextField), '없는영화');

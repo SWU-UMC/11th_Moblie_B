@@ -100,12 +100,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final viewModel = context.watch<MovieDetailViewModel?>();
     final myRating = viewModel?.myRating;
     final hasFavorite = context.read<FavoriteDetailViewModel?>() != null;
+    // 계정 확인 전이면 상세는 그대로 두고 즐겨찾기 자리에만 로딩·재조회를 보여줍니다.
+    final pending = context.watch<FavoriteAccountPending?>();
 
     return MovieDetailScaffold(
       body: _MovieDetailBody(
         movie: widget.movie,
         myRating: myRating,
-        favoriteButton: hasFavorite ? const FavoriteButton() : null,
+        favoriteButton: hasFavorite
+            ? const FavoriteButton()
+            : pending != null
+            ? FavoriteAccountPendingButton(pending: pending)
+            : null,
         onEdit: _openRatingDialog,
         onDelete: _openDeleteDialog,
       ),

@@ -4,9 +4,23 @@
 // 웹(Chrome)에서 flutter drive로 실행합니다. 웹 앱은 파일을 쓸 수 없으므로
 // 캡처한 PNG를 이 PC의 수신 서버(127.0.0.1:8765)로 보내 저장합니다.
 //
-// flutter drive --driver=test_driver/integration_test.dart \
-//   --target=integration_test/week9_capture_test.dart -d chrome \
-//   --dart-define=CAP_PW=...
+// 실행 순서 (lemon 폴더에서, 터미널 3개):
+// 1. 수신 서버를 먼저 켭니다. 받은 파일은 build/week9_capture/에 저장됩니다.
+//    python tool/capture_receiver.py
+// 2. 설치된 Chrome과 버전이 맞는 chromedriver를 켭니다.
+//    chromedriver --port=4444
+// 3. 시나리오를 실행합니다.
+//    flutter drive --driver=test_driver/integration_test.dart \
+//      --target=integration_test/week9_capture_test.dart \
+//      -d web-server --browser-name=chrome --no-headless \
+//      --dart-define=CAP_PW=...
+//
+// 수신 서버 Endpoint (모두 application/octet-stream body, CORS preflight 허용):
+// - POST /shot?name=NAME              → NAME.png
+// - POST /frame?clip=CLIP&file=FILE   → frames/CLIP/FILE (영상 프레임·taps.json)
+// - POST /log                         → api_log.txt
+//
+// 수신 서버가 꺼져 있으면 실제 API를 바꾸기 전에 바로 멈춥니다.
 //
 // - 토큰은 메모리 저장소에만 두어 브라우저 저장소를 건드리지 않습니다.
 // - 실패·지연 화면은 실제 Service를 감싼 Wrapper가 해당 요청 한 번만 바꿉니다.
@@ -41,7 +55,14 @@ import 'package:movielog/widgets/movielog_button.dart';
 const _pw = String.fromEnvironment('CAP_PW');
 
 /// 캡처 수신 서버입니다. (localhost 전용, MovieLog·TMDB Client와 별개)
-final _receiver = Dio(BaseOptions(baseUrl: 'http://127.0.0.1:8765'));
+/// 응답이 오지 않는 업로드는 시간 제한으로 실패시켜, 캡처가 무한히 기다리지 않게 합니다.
+final _receiver = Dio(
+  BaseOptions(
+    baseUrl: 'http://127.0.0.1:8765',
+    connectTimeout: const Duration(seconds: 5),
+    receiveTimeout: const Duration(seconds: 15),
+  ),
+);
 
 Future<void> _send(String path, Map<String, String> query, Uint8List bytes) =>
     _receiver.post<void>(
@@ -160,12 +181,14 @@ class _Recorder {
 
   Future<void> shot(WidgetTester tester, String name) async {
     await tester.pump(const Duration(milliseconds: 50));
-    while (_busy) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    // 프레임 업로드를 기다리기 전에 지금 그려진 화면부터 찍습니다.
+    // (기다리는 사이 로딩이 끝나 다른 화면이 찍히지 않게 합니다)
     final image = await _boundary.toImage(pixelRatio: 2);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
+    while (_busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     await _send('/shot', {'name': name}, data!.buffer.asUint8List());
     debugPrint('[캡처] $name.png');
   }
@@ -200,8 +223,16 @@ class _Recorder {
   void markTap(Offset at) =>
       _taps.add({'frame': _frame, 'x': at.dx, 'y': at.dy});
 
+  /// 시나리오가 중간에 실패해도 프레임 Timer가 이전 화면을 계속 찍지 않게 멈춥니다.
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    _clip = null;
+  }
+
   Future<void> stopClip() async {
     _timer?.cancel();
+    _timer = null;
     while (_busy) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -243,6 +274,16 @@ void main() {
     late GoRouter router;
     final boundaryKey = GlobalKey();
     final rec = _Recorder(boundaryKey);
+    addTearDown(rec.dispose);
+
+    // 수신 서버가 없으면 실제 즐겨찾기를 지우기 전에 멈춥니다.
+    try {
+      await _receiver.get<void>('/');
+    } on DioException catch (error) {
+      if (error.response == null) {
+        fail('캡처 수신 서버(127.0.0.1:8765)가 켜져 있지 않습니다: ${error.message}');
+      }
+    }
 
     // 캡처 전용 계정을 준비합니다. 이미 있으면(409) 그대로 씁니다.
     final signUp = SignUpService(createMovieLogClient());
@@ -478,8 +519,18 @@ void main() {
     await type(find.byType(TextField), '기생충');
     await tap(find.widgetWithText(TextButton, '검색'));
     await settle(1500);
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
-    await settle(800);
+    // 마지막 page까지 "검색 결과 더 보기"를 눌러 끝 문구가 나온 화면을 찍습니다.
+    final searchMore = find.widgetWithText(MovieLogButton, '검색 결과 더 보기');
+    final searchEnd = find.text('모든 영화를 확인했습니다.');
+    for (var i = 0; i < 30; i++) {
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -4000));
+      await settle(600);
+      if (searchEnd.evaluate().isNotEmpty) break;
+      await tap(searchMore);
+      await settle(1200);
+    }
+    expect(searchMore, findsNothing);
+    expect(searchEnd, findsOneWidget);
     await rec.shot(tester, 'search_last_page');
     await type(find.byType(TextField), 'qzxwv무비로그없는영화');
     await tap(find.widgetWithText(TextButton, '검색'));
@@ -517,6 +568,9 @@ void main() {
     await tap(find.text('내 즐겨찾기'));
     await settle(1800);
     await rec.shot(tester, 'account_a_again');
+    // A 목록이 실제로 그려졌는지 먼저 확인한 뒤, B의 기생충이 없는지 봅니다.
+    final keptByA = picks.firstWhere((movie) => movie.id != removed.id);
+    expect(find.text(keptByA.title), findsWidgets);
     expect(find.textContaining('기생충'), findsNothing);
 
     await _send('/log', const {}, utf8.encode(logs.join('\n')));
