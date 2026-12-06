@@ -938,6 +938,13 @@ void main() {
       await tester.tap(find.text('다음 페이지 다시 시도'));
       await tester.pumpAndSettle();
       expect(service.calls.map((c) => c.$1), [1, 2, 2]);
+      // 재시도한 2 page의 영화가 실제로 그리드에 그려졌는지 확인합니다.
+      await tester.scrollUntilVisible(
+        find.text('전체 2p-0'),
+        300,
+        scrollable: gridScrollable(),
+      );
+      expect(find.widgetWithText(MovieCard, '전체 2p-0'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('모든 영화를 확인했습니다.'),
         300,

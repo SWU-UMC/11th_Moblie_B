@@ -20,6 +20,12 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
   int? selectedGenreId;
   bool genresLoaded = false;
 
+  /// 장르 목록을 불러오는 중인지입니다. (다시 시도 버튼을 중복으로 누르지 않게 합니다)
+  bool isLoadingGenres = false;
+
+  /// 장르 목록 요청이 실패했는지입니다. 영화 목록은 "전체"로 보여주고, 장르만 다시 시도합니다.
+  bool genresFailed = false;
+
   /// 사용자가 장르를 고를 때마다 1씩 늘어납니다.
   /// 장르 목록을 불러오는 동안 사용자가 고른 장르를 저장값 복원이 덮어쓰지 않게 합니다.
   int _selectionVersion = 0;
@@ -34,8 +40,11 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
 
   /// 장르 목록을 불러오고 저장된 장르를 복원합니다. 실패해도 "전체"로 목록을 보여줍니다.
   Future<void> loadGenres() async {
-    if (genresLoaded || isDisposed) return;
+    if (genresLoaded || isLoadingGenres || isDisposed) return;
     final versionAtStart = _selectionVersion;
+    isLoadingGenres = true;
+    genresFailed = false;
+    notifyIfAlive();
     try {
       final loaded = await _service.fetchGenres();
       if (isDisposed) return;
@@ -44,7 +53,9 @@ class MovieListViewModel extends ChangeNotifier with SafeNotify {
       await _restoreLastGenre(versionAtStart);
     } catch (error) {
       debugPrint('장르 목록 요청 실패: ${error.runtimeType}');
+      genresFailed = true;
     }
+    isLoadingGenres = false;
     notifyIfAlive();
   }
 

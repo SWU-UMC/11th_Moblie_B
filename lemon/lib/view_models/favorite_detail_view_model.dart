@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/network/api_error.dart';
+import '../core/session/favorite_write_tracker.dart';
 import '../core/session/session_guard.dart';
 import '../core/utils/safe_notify.dart';
 import '../data/services/favorite_api_service.dart';
@@ -18,7 +19,11 @@ class FavoriteDetailViewModel extends ChangeNotifier with SafeNotify {
     required this.sessionGuard,
     required this.accountId,
     this.onSessionExpired,
-  });
+    FavoriteWriteTracker? writeTracker,
+  }) : writeTracker = writeTracker ?? FavoriteWriteTracker();
+
+  /// 등록·해제 요청이 진행 중인지 내 즐겨찾기 목록과 공유합니다.
+  final FavoriteWriteTracker writeTracker;
 
   /// 상세 화면의 TMDB 영화 ID입니다. 경로에 favoriteId가 아니라 이 값을 씁니다.
   final int movieId;
@@ -93,11 +98,14 @@ class FavoriteDetailViewModel extends ChangeNotifier with SafeNotify {
     errorMessage = null;
     notifyIfAlive();
     try {
-      if (before) {
-        await favoriteApi.deleteFavorite(movieId: movieId);
-      } else {
-        await favoriteApi.addFavorite(movieId: movieId);
-      }
+      // 화면을 떠나도 요청은 끝까지 진행되므로, 목록이 반영 전 값을 읽지 않게 기록합니다.
+      await writeTracker.track(() async {
+        if (before) {
+          await favoriteApi.deleteFavorite(movieId: movieId);
+        } else {
+          await favoriteApi.addFavorite(movieId: movieId);
+        }
+      });
       if (_stale(snap.generation)) return;
       isFavorite = !before;
     } catch (error) {

@@ -421,7 +421,12 @@ void main() {
     await tester.drag(gridScrollable(), const Offset(0, 6000));
     await settle();
     final cards = tester.widgetList<MovieCard>(find.byType(MovieCard)).toList();
-    final picks = cards.take(3).map((card) => card.movie).toList();
+    // 기생충은 B 계정 표식이므로 A가 즐겨찾기할 영화에서 뺍니다.
+    final picks = cards
+        .map((card) => card.movie)
+        .where((movie) => movie.id != _parasiteId)
+        .take(3)
+        .toList();
     favorites.writeDelay = const Duration(milliseconds: 900);
     rec.startClip('detail_favorite');
     await settle(500);

@@ -25,6 +25,9 @@ class PagedMoviesViewModel extends ChangeNotifier with SafeNotify {
   final List<TmdbMovieDto> movies = [];
   int nextPage = 1;
   int totalPages = 1;
+
+  /// TMDB total_pages가 [maxTmdbPage]보다 커서 잘랐는지입니다. (끝까지 봐도 남은 결과가 있음)
+  bool reachedPageLimit = false;
   bool isLoadingMore = false;
   String? errorMessage;
   String? loadMoreError;
@@ -48,6 +51,7 @@ class PagedMoviesViewModel extends ChangeNotifier with SafeNotify {
     movies.clear();
     nextPage = 1;
     totalPages = 1;
+    reachedPageLimit = false;
     notifyIfAlive();
     try {
       final page = await _fetchPage(1, _condition);
@@ -119,7 +123,8 @@ class PagedMoviesViewModel extends ChangeNotifier with SafeNotify {
   }
 
   void _applyPageMeta(TmdbMoviePageDto page) {
-    totalPages = page.totalPages > maxTmdbPage ? maxTmdbPage : page.totalPages;
+    reachedPageLimit = page.totalPages > maxTmdbPage;
+    totalPages = reachedPageLimit ? maxTmdbPage : page.totalPages;
     nextPage = page.page + 1;
   }
 

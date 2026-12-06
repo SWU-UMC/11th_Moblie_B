@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'core/network/movie_log_client.dart';
 import 'core/network/tmdb_client.dart';
 import 'core/session/auth_session_bridge.dart';
+import 'core/session/favorite_write_tracker.dart';
 import 'core/session/session_guard.dart';
 import 'core/storage/token_storage.dart';
 import 'data/services/app_info_service.dart';
@@ -109,6 +110,8 @@ class MovieLogApp extends StatelessWidget {
               favoriteApiService ??
               FavoriteApiService(context.read<_AuthClient>().dio),
         ),
+        // 상세의 즐겨찾기 등록·해제와 내 즐겨찾기 목록 조회 순서를 맞춥니다.
+        Provider<FavoriteWriteTracker>(create: (_) => FavoriteWriteTracker()),
         // 앱 정보 화면의 버전을 읽습니다. (package_info_plus)
         Provider<AppInfoService>(create: (_) => AppInfoService()),
         // Service를 주입받는 ViewModel입니다.

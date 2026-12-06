@@ -43,6 +43,16 @@ class _MoviesScreenState extends State<MoviesScreen> {
     await paged.loadInitial(genreId: genres.selectedGenreId);
   }
 
+  /// 장르 목록만 다시 불러옵니다. 저장된 장르가 복원되면 그 장르로 목록을 다시 요청합니다.
+  Future<void> _retryGenres() async {
+    final genres = context.read<MovieListViewModel>();
+    final paged = context.read<PagedMoviesViewModel>();
+    final before = genres.selectedGenreId;
+    await genres.loadGenres();
+    if (!mounted || genres.selectedGenreId == before) return;
+    await paged.loadInitial(genreId: genres.selectedGenreId);
+  }
+
   void _selectGenre(int? genreId) {
     context.read<MovieListViewModel>().selectGenre(genreId);
     context.read<PagedMoviesViewModel>().loadInitial(genreId: genreId);
@@ -80,6 +90,27 @@ class _MoviesScreenState extends State<MoviesScreen> {
             selectedGenreId: genres.selectedGenreId,
             onSelected: _selectGenre,
           ),
+          // 장르 목록만 실패했을 때: 영화는 "전체"로 보여주고 장르만 다시 불러올 수 있게 합니다.
+          if (genres.genresFailed)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '장르 목록을 불러오지 못했어요.',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: genres.isLoadingGenres ? null : _retryGenres,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('장르 다시 불러오기'),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 8),
           Expanded(
             child: Consumer<PagedMoviesViewModel>(

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/network/api_error.dart';
+import '../core/session/favorite_write_tracker.dart';
 import '../core/session/session_guard.dart';
 import '../core/utils/map_bounded.dart';
 import '../core/utils/safe_notify.dart';
@@ -22,7 +23,11 @@ class FavoritesViewModel extends ChangeNotifier with SafeNotify {
     required this.accountId,
     this.onSessionExpired,
     this.enrichmentConcurrency = 5,
-  });
+    FavoriteWriteTracker? writeTracker,
+  }) : writeTracker = writeTracker ?? FavoriteWriteTracker();
+
+  /// 상세에서 보낸 등록·해제 요청이 끝났는지 확인합니다.
+  final FavoriteWriteTracker writeTracker;
 
   final FavoriteApiService favoriteApi;
   final TmdbMovieService tmdbApi;
@@ -56,6 +61,9 @@ class FavoritesViewModel extends ChangeNotifier with SafeNotify {
     errorMessage = null;
     notifyIfAlive();
     try {
+      // 상세에서 보낸 해제·등록이 아직 진행 중이면 반영된 뒤의 목록을 받도록 기다립니다.
+      await writeTracker.whenIdle();
+      if (!_isCurrent(sessionGeneration, refreshGeneration)) return;
       final favorites = await favoriteApi.fetchMyFavorites();
       if (!_isCurrent(sessionGeneration, refreshGeneration)) return;
       // 최근에 등록한 영화가 위에 오도록 정렬합니다.

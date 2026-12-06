@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/session/favorite_write_tracker.dart';
 import '../core/session/session_guard.dart';
 import '../data/models/tmdb_movie_dto.dart';
 import '../data/services/app_info_service.dart';
@@ -317,6 +318,7 @@ class _FavoritesRoute extends StatelessWidget {
         accountId: member.email,
         onSessionExpired: () =>
             auth.expireSession(sessionVersion: sessionVersion),
+        writeTracker: context.read<FavoriteWriteTracker>(),
       ),
       child: FavoritesScreen(
         onOpenMovie: (movie) async {

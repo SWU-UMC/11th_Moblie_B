@@ -22,7 +22,10 @@ class MoviePageFooter extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
         child: Text(
-          '모든 영화를 확인했습니다.',
+          // TMDB 결과가 500 page보다 많으면 남은 결과가 있으므로 "모두 확인"이라고 하지 않습니다.
+          vm.reachedPageLimit
+              ? 'TMDB에서는 ${PagedMoviesViewModel.maxTmdbPage}페이지까지만 볼 수 있어요.'
+              : '모든 영화를 확인했습니다.',
           textAlign: TextAlign.center,
           style: textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
         ),

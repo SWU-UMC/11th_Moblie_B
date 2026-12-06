@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/session/favorite_write_tracker.dart';
 import '../core/session/session_guard.dart';
 import '../data/mock_movies.dart';
 import '../data/models/tmdb_movie_dto.dart';
@@ -152,6 +153,7 @@ class _SessionFavoriteScope extends StatelessWidget {
         // 이 ViewModel을 만든 세션의 버전입니다. 이전 계정의 늦은 401은 무시됩니다.
         onSessionExpired: () =>
             auth.expireSession(sessionVersion: sessionVersion),
+        writeTracker: context.read<FavoriteWriteTracker>(),
       ),
       child: child,
     );
