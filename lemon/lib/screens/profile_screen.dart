@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../view_models/auth_view_model.dart';
 import '../widgets/edit_profile_button.dart';
+import 'about_screen.dart';
 import '../widgets/favorite_genres.dart';
 import '../widgets/movielog_app_bar.dart';
 import '../widgets/movielog_button.dart';
@@ -51,6 +52,13 @@ class ProfileScreen extends StatelessWidget {
         titleColor: colors.primary,
         centerTitle: false,
         actions: [
+          // 10주차: 앱 정보 진입점. 로그아웃 버튼 왼쪽에 둡니다.
+          IconButton(
+            tooltip: '앱 정보',
+            color: colors.primary,
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => context.push(AboutScreen.routePath),
+          ),
           TextButton(
             onPressed: auth.storageCleanupInProgress
                 ? null

@@ -42,6 +42,7 @@ dependencies:
   dio: ^5.11.1
   provider: ^6.1.5+1
   flutter_secure_storage: ^11.2.0
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
@@ -57,6 +58,9 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   shared_preferences_platform_interface: ^2.4.2
+  # 10주차: 아이콘·네이티브 Splash 생성 도구 (앱 실행 코드에는 들어가지 않습니다)
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.7
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -80,3 +84,22 @@ flutter:
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope-VariableFont_wght.ttf
+
+# 10주차: 앱 아이콘 생성 (dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  remove_alpha_ios: true
+  # Android 8.0+ 어댑티브 아이콘: 전경 로고는 가운데 안전 영역 안에 둡니다.
+  adaptive_icon_background: "#FAF9F5"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+
+# 10주차: 네이티브 Splash 생성 (dart run flutter_native_splash:create)
+flutter_native_splash:
+  color: "#FAF9F5"
+  image: assets/icon/app_icon.png
+  web: false # 웹은 이번 주차 범위가 아니라 index.html을 건드리지 않습니다.
+  # Android 12+는 image 대신 런처 아이콘(위에서 만든 MovieLog 아이콘)을 가운데에 표시합니다.
+  android_12:
+    color: "#FAF9F5"
