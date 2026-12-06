@@ -29,11 +29,12 @@ class _PagedMovieListScreenState extends State<PagedMovieListScreen> {
   Future<void> loadGenres() async {
     try {
       final result = await context.read<TmdbMovieService>().fetchGenres();
-      if (mounted)
+      if (mounted) {
         setState(() {
           genres = result;
           genreError = false;
         });
+      }
     } catch (_) {
       if (mounted) setState(() => genreError = true);
     }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'movie.dart';
 
 // 연습 4: nullable 닉네임을 안전한 기본값으로
@@ -44,14 +45,14 @@ void main() {
 
   // 연습 3: for로 출력
   for (final movie in movies) {
-    print(movie.title);
+    debugPrint(movie.title);
   }
 
   // 연습 3: map으로 출력
-  movies.map((m) => m.title).forEach(print);
+  movies.map((m) => m.title).forEach(debugPrint);
 
   // 연습 4: nullable 닉네임 처리
   String? nickname;
-  print(displayName(nickname)); // 이름 없음
-  print(displayName('  무비러버  ')); // 무비러버
+  debugPrint(displayName(nickname)); // 이름 없음
+  debugPrint(displayName('  무비러버  ')); // 무비러버
 }

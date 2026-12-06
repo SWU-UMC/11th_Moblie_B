@@ -585,6 +585,11 @@ class MyPageScreen extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: const Text('내 프로필'),
         actions: [
+          IconButton(
+            tooltip: '앱 정보',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => context.push('/my/about'),
+          ),
           TextButton(onPressed: auth.logout, child: const Text('로그아웃')),
         ],
       ),

@@ -36,8 +36,9 @@ class FavoritesViewModel extends ChangeNotifier with SafeNotify {
       final movie = await tmdbApi.fetchMovieDetail(movieId);
       if (!sessionGuard.isCurrent(session, accountId) ||
           isDisposed ||
-          refresh != _refreshGeneration)
+          refresh != _refreshGeneration) {
         return;
+      }
       items = items
           .map(
             (item) => item.favorite.movieId == movieId
